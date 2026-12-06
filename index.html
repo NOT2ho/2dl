@@ -1,0 +1,968 @@
+<html>
+    <head>
+        <style>
+            #canvas_div {
+                text-align: center;
+                display: block;
+                margin-left: auto;
+                margin-right: auto;
+            }
+            canvas {
+                border: 2px solid black;
+            }
+
+            .color-btn {
+                width: 24px;
+                height: 24px;
+                border: none;
+            }
+        </style>
+        <meta charset="utf-8">
+    </head>
+    <body>
+        <div style="display: flex; flex-direction: column;">
+            <div id="canvas_div" style="display: flex; flex-direction: column; width: 1400px;">
+                <canvas id="canvas" width="1400" height="1000" style="z-index: 1;"></canvas>
+                <button onclick="javascript:clearArea();return false;">Clear Area</button>
+                    Line width : <p id="lineWidthValue"></p>
+                    <input type="range" id="selWidth" min="1" max="100" value="10" step="1">
+                    <div id="pre-defined-colors" style="display: flex; gap: 5px">
+                        <div>Color : <input type="color" id="selColor"></div>
+                        <button id="color-btn-param1" class="color-btn" style="background-color: rgb(100, 100, 100);" title="기본인자1"></button>
+                        <button id="color-btn-param2" class="color-btn" style="background-color: rgb(200, 200, 200);" title="기본인자2"></button>
+                        <button id="color-btn-one" class="color-btn" title="1"></button>
+                        <button id="color-btn-add" class="color-btn" title="더하기"></button>
+                        <button id="color-btn-sub" class="color-btn" title="빼기"></button>
+                        <button id="color-btn-mul" class="color-btn" title="곱하기"></button>
+                        <button id="color-btn-div" class="color-btn" title="나누기"></button>
+                        <button id="color-btn-equal" class="color-btn" title="같은지 비교"></button>
+                        <button id="color-btn-lt" class="color-btn" title="&lt;"></button>
+                        <button id="color-btn-and" class="color-btn" title="and"></button>
+                        <button id="color-btn-or" class="color-btn" title="or"></button>
+                        <button id="color-btn-not" class="color-btn" title="not"></button>
+                    </div>
+                    <textarea id="colorList" rows="10"></textarea>
+                </div>
+            <div style="display: inline-block;">
+                <button id="save-btn">파일로 저장</button>
+                <button onclick="javascript:execute();return false;">실행</button>
+                <span>실행 결과: </span>
+                <span id="result-text"></span>
+            </div>
+            <button id="btn-open-config">기본 함수 색 설정</button>
+        </div>
+        <div>
+            <div>
+                <img id="img-imgmod" src="mod.png">
+                <p>나머지 연산입니다. #f4cdd3의 값을 #bfe6f7의 값으로 나눕니다.</p>
+                <button id="load-btn-imgmod">로드</button>
+            </div>
+            <div>
+                <img id="img-imggcd" src="gcd.png">
+                <p>#f4cdd3와 #bfe6f7의 최대 공약수를 구합니다..</p>
+                <button id="load-btn-imggcd">로드</button>
+            </div>
+            <div>
+                <img id="img-imgge" src="ge.png">
+                <p>#FEFAE1이 #DDFF80보다 크거나 같은지 봅니다.</p>
+                <button id="load-btn-imgge">로드</button>
+            </div>
+            <div>
+                <img id="img-imgfac" src="fac.png">
+                <button id="load-btn-imgfac">로드</button>
+                <p>팩토리얼입니다. #529DFF!의 값을 구합니다.</p>
+            </div>
+            <div>
+                <img id="img-imgpow" src="pow.png">
+                <button id="load-btn-imgpow">로드</button>
+                <p>제곱입니다. #edc350가 밑이고 #50d2ed가 지수입니다.</p>
+            </div>
+            <div>
+                <img id="img-imgbus" src="bus.png">
+                <button id="load-btn-imgbus">로드</button>
+                <p>둥둥 떠다니는 버스 정류장...</p>
+            </div>
+        </div>
+        <dialog id="config-pre-defined-colors">
+            <form>
+                <label>1의 색</label>
+                <input type="color" id="config-color-one">
+                <label>더하기의 색</label>
+                <input type="color" id="config-color-add">
+                <label>빼기의 색</label>
+                <input type="color" id="config-color-sub">
+                <label>곱하기의 색</label>
+                <input type="color" id="config-color-mul">
+                <label>나누기의 색</label>
+                <input type="color" id="config-color-div">
+                <label>같은지 비교의 색</label>
+                <input type="color" id="config-color-equal">
+                <label>&lt;의 색</label>
+                <input type="color" id="config-color-lt">
+                <label>and의 색</label>
+                <input type="color" id="config-color-and">
+                <label>or의 색</label>
+                <input type="color" id="config-color-or">
+                <label>not의 색</label>
+                <input type="color" id="config-color-not">
+                <div>
+                    <button value="default" id="confirm-colors">확인</button>
+                    <button value="cancel" formmethod="dialog">취소</button>
+                </div>
+            </form>
+        </dialog>
+        <script>
+            const canvas = document.getElementById('canvas');
+            const context = canvas.getContext('2d', { willReadFrequently: true });
+            let isDrawing = false;
+            let x = 0;
+            let y = 0;
+            var offsetX;
+            var offsetY;
+
+            let colorOne, colorAdd, colorSub, colorMul, colorDiv, colorEqual, colorLt, colorAnd, colorOr, colorNot;
+            const dialog = document.getElementById('config-pre-defined-colors');
+
+            function startup() {
+                context.fillStyle = 'white';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+
+                canvas.addEventListener('touchstart', handleStart);
+                canvas.addEventListener('touchend', handleEnd);
+                canvas.addEventListener('touchcancel', handleCancel);
+                canvas.addEventListener('touchmove', handleMove);
+                canvas.addEventListener('mousedown', (e) => {
+                    x = e.offsetX;
+                    y = e.offsetY;
+                    isDrawing = true;
+                });
+
+                canvas.addEventListener('mousemove', (e) => {
+                    if (isDrawing) {
+                        drawLine(context, x, y, e.offsetX, e.offsetY);
+                        x = e.offsetX;
+                        y = e.offsetY;
+                    }
+                });
+
+                canvas.addEventListener('mouseup', (e) => {
+                    if (isDrawing) {
+                        drawLine(context, x, y, e.offsetX, e.offsetY);
+                        x = 0;
+                        y = 0;
+                        isDrawing = false;
+                    }
+                });
+
+                const inputWidth = document.getElementById('selWidth');
+                const outputWidth = document.getElementById('lineWidthValue');
+                outputWidth.textContent = inputWidth.value;
+                inputWidth.addEventListener('input', (e) => {
+                    outputWidth.textContent = e.target.value;
+                }); 
+
+                //color selector
+                const inputColor = document.getElementById('selColor');
+                document.getElementById('color-btn-param1').addEventListener('click', (e) => {
+                    inputColor.value = rgbToHex(100, 100, 100);
+                });
+                document.getElementById('color-btn-param2').addEventListener('click', (e) => {
+                    inputColor.value = rgbToHex(200, 200, 200);
+                });
+
+                colorOne = window.localStorage.getItem('funcOne');
+                colorAdd = window.localStorage.getItem('funcAdd');
+                colorSub = window.localStorage.getItem('funcSub');
+                colorMul = window.localStorage.getItem('funcMul');
+                colorDiv = window.localStorage.getItem('funcDiv');
+                colorEqual = window.localStorage.getItem('funcEqual');
+                colorLt = window.localStorage.getItem('funcLt');
+                colorAnd = window.localStorage.getItem('funcAnd');
+                colorOr = window.localStorage.getItem('funcOr');
+                colorNot = window.localStorage.getItem('funcNot');
+                if(colorOne === null) {
+                    colorOne = '#ff0000';
+                    window.localStorage.setItem('funcOne', colorOne);
+                }
+                if(colorAdd === null) {
+                    colorAdd = '#00ff00';
+                    window.localStorage.setItem('funcAdd', colorAdd);
+                }
+                if(colorSub === null) {
+                    colorSub = '#00cc00';
+                    window.localStorage.setItem('funcSub', colorSub);
+                }
+                if(colorMul === null) {
+                    colorMul = '#009900';
+                    window.localStorage.setItem('funcMul', colorMul);
+                }
+                if(colorDiv === null) {
+                    colorDiv = '#006600';
+                    window.localStorage.setItem('funcDiv', colorDiv);
+                }
+                if(colorEqual === null) {
+                    colorEqual = '#ffff00';
+                    window.localStorage.setItem('funcEqual', colorEqual);
+                }
+                if(colorLt === null) {
+                    colorLt = '#f0f0ff';
+                    window.localStorage.setItem('funcLt', colorLt);
+                }
+                if(colorAnd === null) {
+                    colorAnd = '#0000ff';
+                    window.localStorage.setItem('funcAnd', colorAnd);
+                }
+                if(colorOr === null) {
+                    colorOr = '#00ffff';
+                    window.localStorage.setItem('funcOr', colorOr);
+                }
+                if(colorNot === null) {
+                    colorNot = '#ff00ff';
+                    window.localStorage.setItem('funcNot', colorNot);
+                }
+
+                document.getElementById('color-btn-one').style.backgroundColor = colorOne;
+                document.getElementById('color-btn-one').addEventListener('click', (e) => {
+                    inputColor.value = colorOne;
+                });
+                document.getElementById('color-btn-add').style.backgroundColor = colorAdd;
+                document.getElementById('color-btn-add').addEventListener('click', (e) => {
+                    inputColor.value = colorAdd;
+                });
+                document.getElementById('color-btn-sub').style.backgroundColor = colorSub;
+                document.getElementById('color-btn-sub').addEventListener('click', (e) => {
+                    inputColor.value = colorSub;
+                });
+                document.getElementById('color-btn-mul').style.backgroundColor = colorMul;
+                document.getElementById('color-btn-mul').addEventListener('click', (e) => {
+                    inputColor.value = colorMul;
+                });
+                document.getElementById('color-btn-div').style.backgroundColor = colorDiv;
+                document.getElementById('color-btn-div').addEventListener('click', (e) => {
+                    inputColor.value = colorDiv;
+                });
+                document.getElementById('color-btn-equal').style.backgroundColor = colorEqual;
+                document.getElementById('color-btn-equal').addEventListener('click', (e) => {
+                    inputColor.value = colorEqual;
+                });
+                document.getElementById('color-btn-lt').style.backgroundColor = colorLt;
+                document.getElementById('color-btn-lt').addEventListener('click', (e) => {
+                    inputColor.value = colorLt;
+                });
+                document.getElementById('color-btn-and').style.backgroundColor = colorAnd;
+                document.getElementById('color-btn-and').addEventListener('click', (e) => {
+                    inputColor.value = colorAnd;
+                });
+                document.getElementById('color-btn-or').style.backgroundColor = colorOr;
+                document.getElementById('color-btn-or').addEventListener('click', (e) => {
+                    inputColor.value = colorOr;
+                });
+                document.getElementById('color-btn-not').style.backgroundColor = colorNot;
+                document.getElementById('color-btn-not').addEventListener('click', (e) => {
+                    inputColor.value = colorNot;
+                });
+
+                //color config
+                document.getElementById('btn-open-config').addEventListener('click', (e) => {
+                    dialog.showModal();
+                });
+
+                const colorInputOne = document.getElementById('config-color-one');
+                const colorInputAdd = document.getElementById('config-color-add');
+                const colorInputSub = document.getElementById('config-color-sub');
+                const colorInputMul = document.getElementById('config-color-mul');
+                const colorInputDiv = document.getElementById('config-color-div');
+                const colorInputEqual = document.getElementById('config-color-equal');
+                const colorInputLt = document.getElementById('config-color-lt');
+                const colorInputAnd = document.getElementById('config-color-and');
+                const colorInputOr = document.getElementById('config-color-or');
+                const colorInputNot = document.getElementById('config-color-not');
+                colorInputOne.value = colorOne;
+                colorInputAdd.value = colorAdd;
+                colorInputSub.value = colorSub;
+                colorInputMul.value = colorMul;
+                colorInputDiv.value = colorDiv;
+                colorInputEqual.value = colorEqual;
+                colorInputLt.value = colorLt;
+                colorInputAnd.value = colorAnd;
+                colorInputOr.value = colorOr;
+                colorInputNot.value = colorNot;
+                
+                document.getElementById('confirm-colors').addEventListener('click', (e) => {
+                    e.preventDefault();
+                    colorOne = colorInputOne.value;
+                    colorAdd = colorInputAdd.value;
+                    colorSub = colorInputSub.value;
+                    colorMul = colorInputMul.value;
+                    colorDiv = colorInputDiv.value;
+                    colorEqual = colorInputEqual.value;
+                    colorLt = colorInputLt.value;
+                    colorAnd = colorInputAnd.value;
+                    colorOr = colorInputOr.value;
+                    colorNot = colorInputNot.value;
+                    window.localStorage.setItem('funcOne', colorOne);
+                    window.localStorage.setItem('funcAdd', colorAdd);
+                    window.localStorage.setItem('funcSub', colorSub);
+                    window.localStorage.setItem('funcMul', colorMul);
+                    window.localStorage.setItem('funcDiv', colorDiv);
+                    window.localStorage.setItem('funcEqual', colorEqual);
+                    window.localStorage.setItem('funcLt', colorLt);
+                    window.localStorage.setItem('funcAnd', colorAnd);
+                    window.localStorage.setItem('funcOr', colorOr);
+                    window.localStorage.setItem('funcNot', colorNot);
+                    document.getElementById('color-btn-one').style.backgroundColor = colorOne;
+                    document.getElementById('color-btn-add').style.backgroundColor = colorAdd;
+                    document.getElementById('color-btn-sub').style.backgroundColor = colorSub;
+                    document.getElementById('color-btn-mul').style.backgroundColor = colorMul;
+                    document.getElementById('color-btn-div').style.backgroundColor = colorDiv;
+                    document.getElementById('color-btn-equal').style.backgroundColor = colorEqual;
+                    document.getElementById('color-btn-lt').style.backgroundColor = colorLt;
+                    document.getElementById('color-btn-and').style.backgroundColor = colorAnd;
+                    document.getElementById('color-btn-or').style.backgroundColor = colorOr;
+                    document.getElementById('color-btn-not').style.backgroundColor = colorNot;
+                    dialog.close();
+                });
+
+                document.getElementById('save-btn').addEventListener('click', (e) => {
+                    let saveIdx = parseInt(window.localStorage.getItem('saveIdx'));
+                    if(saveIdx === null || isNaN(saveIdx)) {
+                        saveIdx = 0;
+                    }
+                    window.localStorage.setItem('saveIdx', (saveIdx + 1).toString());
+                    const link = document.createElement('a');
+                    link.download = saveIdx.toString();
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                    link.remove();
+                });
+
+                document.getElementById('load-btn-imgmod').addEventListener('click', (e) => {
+                    const img = document.getElementById('img-imgmod');
+                    context.drawImage(img, 0, 0);
+                    colorOne = '#ff0000';
+                    colorAdd = '#00ff00';
+                    colorSub = '#00cc00';
+                    colorMul = '#009900';
+                    colorDiv = '#006600';
+                    colorEqual = '#ffff00';
+                    colorLt = '#f0f0ff';
+                    colorAnd = '#0000ff';
+                    colorOr = '#00ffff';
+                    colorNot = '#ff00ff';
+                    reloadDefaultColors();
+                    document.getElementById('colorList').value = `#f4cdd3: 
+#bfe6f7: `;
+                });
+
+                document.getElementById('load-btn-imggcd').addEventListener('click', (e) => {
+                    const img = document.getElementById('img-imggcd');
+                    context.drawImage(img, 0, 0);
+                    colorOne = '#ff0000';
+                    colorAdd = '#00ff00';
+                    colorSub = '#00cc00';
+                    colorMul = '#009900';
+                    colorDiv = '#006600';
+                    colorEqual = '#ffff00';
+                    colorLt = '#f0f0ff';
+                    colorAnd = '#0000ff';
+                    colorOr = '#00ffff';
+                    colorNot = '#ff00ff';
+                    reloadDefaultColors();
+                    document.getElementById('colorList').value = `#f4cdd3: 
+#bfe6f7: `;
+                });
+
+                document.getElementById('load-btn-imgge').addEventListener('click', (e) => {
+                    const img = document.getElementById('img-imgge');
+                    context.drawImage(img, 0, 0);
+                    colorOne = '#990000';
+                    colorAdd = '#004400';
+                    colorSub = '#003300';
+                    colorMul = '#002200';
+                    colorDiv = '#001100';
+                    colorEqual = '#e9c7ff';
+                    colorLt = '#f0f0ff';
+                    colorAnd = '#0000ff';
+                    colorOr = '#00ffff';
+                    colorNot = '#ffc7e5';
+                    reloadDefaultColors();
+                    document.getElementById('colorList').value = `#fefae1: 
+#ddff80: `;
+                });
+                
+                document.getElementById('load-btn-imgfac').addEventListener('click', (e) => {
+                    const img = document.getElementById('img-imgfac');
+                    context.drawImage(img, 0, 0);
+                    colorOne = '#fea9db';
+                    colorAdd = '#feffe0';
+                    colorSub = '#b3c9ff';
+                    colorMul = '#a4affe';
+                    colorDiv = '#ccffd2';
+                    colorEqual = '#ff6bc1';
+                    colorLt = '#e5e5ff';
+                    colorAnd = '#0000ff';
+                    colorOr = '#8affff';
+                    colorNot = '#ffc7c7';
+                    reloadDefaultColors();
+                    document.getElementById('colorList').value = `#529dff: `;
+                });
+
+                document.getElementById('load-btn-imgbus').addEventListener('click', (e) => {
+                    const img = document.getElementById('img-imgbus');
+                    context.drawImage(img, 0, 0);
+                    colorOne = '#f5a8ff';
+                    colorAdd = '#aea8ff';
+                    colorSub = '#c7ffa8';
+                    colorMul = '#ffb8b8';
+                    colorDiv = '#d1fffc';
+                    colorEqual = '#fff8a8';
+                    colorLt = '#f0f0ff';
+                    colorAnd = '#0000ff';
+                    colorOr = '#42d9ff';
+                    colorNot = '#ffb875';
+                    reloadDefaultColors();
+                    document.getElementById('colorList').value = `#865050: `;
+                });
+
+                document.getElementById('load-btn-imgpow').addEventListener('click', (e) => {
+                    const img = document.getElementById('img-imgpow');
+                    context.drawImage(img, 0, 0);
+                    colorOne = '#f5a8ff';
+                    colorAdd = '#aea8ff';
+                    colorSub = '#c7ffa8';
+                    colorMul = '#ffb8b8';
+                    colorDiv = '#d1fffc';
+                    colorEqual = '#fff8a8';
+                    colorLt = '#f0f0ff';
+                    colorAnd = '#0000ff';
+                    colorOr = '#42d9ff';
+                    colorNot = '#ffb875';
+                    reloadDefaultColors();
+                    document.getElementById('colorList').value = `#edc350: 
+#50d2ed: `;
+                });
+
+                printLocalStorageSize();
+            }
+
+            function reloadDefaultColors() {
+                window.localStorage.setItem('funcOne', colorOne);
+                window.localStorage.setItem('funcAdd', colorAdd);
+                window.localStorage.setItem('funcSub', colorSub);
+                window.localStorage.setItem('funcMul', colorMul);
+                window.localStorage.setItem('funcDiv', colorDiv);
+                window.localStorage.setItem('funcEqual', colorEqual);
+                window.localStorage.setItem('funcLt', colorLt);
+                window.localStorage.setItem('funcAnd', colorAnd);
+                window.localStorage.setItem('funcOr', colorOr);
+                window.localStorage.setItem('funcNot', colorNot);
+                document.getElementById('color-btn-one').style.backgroundColor = colorOne;
+                document.getElementById('color-btn-add').style.backgroundColor = colorAdd;
+                document.getElementById('color-btn-sub').style.backgroundColor = colorSub;
+                document.getElementById('color-btn-mul').style.backgroundColor = colorMul;
+                document.getElementById('color-btn-div').style.backgroundColor = colorDiv;
+                document.getElementById('color-btn-equal').style.backgroundColor = colorEqual;
+                document.getElementById('color-btn-lt').style.backgroundColor = colorLt;
+                document.getElementById('color-btn-and').style.backgroundColor = colorAnd;
+                document.getElementById('color-btn-or').style.backgroundColor = colorOr;
+                document.getElementById('color-btn-not').style.backgroundColor = colorNot;
+            }
+
+            document.addEventListener("DOMContentLoaded", startup);
+
+            const ongoingTouches = [];
+
+            function handleStart(evt) {
+                evt.preventDefault();
+                const touches = evt.changedTouches;
+                offsetX = canvas.getBoundingClientRect().left;
+                offsetY = canvas.getBoundingClientRect().top;
+                for (let i = 0; i < touches.length; i++) {
+                    ongoingTouches.push(copyTouch(touches[i]));
+                }
+            }
+
+            function handleMove(evt) {
+                evt.preventDefault();
+                const touches = evt.changedTouches;
+                for (let i = 0; i < touches.length; i++) {
+                    const color = document.getElementById('selColor').value;
+                    const idx = ongoingTouchIndexById(touches[i].identifier);
+                    if (idx >= 0) {
+                        context.beginPath();
+                        context.moveTo(ongoingTouches[idx].clientX - offsetX, ongoingTouches[idx].clientY - offsetY);
+                        context.lineTo(touches[i].clientX - offsetX, touches[i].clientY - offsetY);
+                        context.lineWidth = document.getElementById('selWidth').value;
+                        context.strokeStyle = color;
+                        context.lineJoin = "round";
+                        context.closePath();
+                        context.stroke();
+                        ongoingTouches.splice(idx, 1, copyTouch(touches[i]));  // swap in the new touch record
+                    }
+                }
+            }
+
+            function handleEnd(evt) {
+                evt.preventDefault();
+                const touches = evt.changedTouches;
+                for (let i = 0; i < touches.length; i++) {
+                    const color = document.getElementById('selColor').value;
+                    let idx = ongoingTouchIndexById(touches[i].identifier);
+                    if (idx >= 0) {
+                        context.lineWidth = document.getElementById('selWidth').value;
+                        context.fillStyle = color;
+                        ongoingTouches.splice(idx, 1);  // remove it; we're done
+                    }
+                }
+            }
+
+            function handleCancel(evt) {
+                evt.preventDefault();
+                const touches = evt.changedTouches;
+                for (let i = 0; i < touches.length; i++) {
+                    let idx = ongoingTouchIndexById(touches[i].identifier);
+                    ongoingTouches.splice(idx, 1);  // remove it; we're done
+                }
+            }
+
+            function copyTouch({ identifier, clientX, clientY }) {
+                return { identifier, clientX, clientY };
+            }
+
+            function ongoingTouchIndexById(idToFind) {
+                for (let i = 0; i < ongoingTouches.length; i++) {
+                    const id = ongoingTouches[i].identifier;
+                    if (id === idToFind) {
+                    return i;
+                    }
+                }
+                return -1;    // not found
+            }
+
+            function drawLine(context, x1, y1, x2, y2) {
+                /*context.beginPath();
+                context.strokeStyle = document.getElementById('selColor').value;
+                context.lineWidth = document.getElementById('selWidth').value;
+                context.lineJoin = "round";
+                context.moveTo(x1, y1);
+                context.lineTo(x2, y2);
+                context.closePath();
+                context.stroke();*/
+                let imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+                let data = imageData.data;
+                const colorStr = document.getElementById('selColor').value;
+                const [r, g, b] = colorStrToRGB(colorStr);
+                let thickness = Math.floor(document.getElementById('selWidth').value / 2);
+                bline(data, x1, y1, x2, y2, r, g, b, thickness);
+                context.putImageData(imageData, 0, 0);
+            }
+
+            function colorStrToRGB(colorStr) {
+                const r = colorStr.substring(1, 3);
+                const g = colorStr.substring(3, 5);
+                const b = colorStr.substring(5, 7);
+                return [r, g, b].map(s => parseInt(s, 16));
+            }
+
+            function clearArea() {
+                /*context.setTransform(1, 0, 0, 1, 0, 0);
+                context.clearRect(0, 0, context.canvas.width, context.canvas.height);*/
+                context.fillStyle = 'white';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+            }
+
+            function setPixel(data, x, y, r, g, b){
+                const n = (y*canvas.width+x)*4;
+                data[n] = r;
+                data[n+1] = g;
+                data[n+2] = b;
+                data[n+3] = 255;
+            }
+
+            // Refer to: http://rosettacode.org/wiki/Bitmap/Bresenham's_line_algorithm#JavaScript
+            function bline(data, x0, y0, x1, y1, r, g, b, thickness = 1) {
+                const dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+                const dy = Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1; 
+                let err = (dx>dy ? dx : -dy)/2;        
+                while (true) {
+                    const points = findPointsInCircle(x0, y0, thickness);
+                    for(const [x, y] of points) {
+                        if(x >= 0 && x <= canvas.width && y >= 0 && y <= canvas.height) {
+                            setPixel(data, x, y, r, g, b);
+                        }
+                    }
+                    if (x0 === x1 && y0 === y1) break;
+                    const e2 = err;
+                    if (e2 > -dx) { err -= dy; x0 += sx; }
+                    if (e2 < dy) { err += dx; y0 += sy; }
+                }
+            }
+
+            function findPointsInCircle(x0, y0, r) {
+                let res = [];
+                for(let dx = -r; dx <= r; dx++) {
+                    for(let dy = -r; dy <= r; dy++) {
+                        if(dx * dx + dy * dy <= r * r) {
+                            res.push([x0 + dx, y0 + dy]);
+                        }
+                    }
+                }
+                return res;
+            }
+
+            //dddddd
+            const WHITE_COLOR = '#ffffff';
+
+            function execute() {
+                const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+                const arr = imgDataTo2DArr(imageData);
+                console.log(arr);
+                initVisited(imageData.width, imageData.height);
+                const rootNode = bfs(arr, 0, 0, imageData.width, imageData.height);
+                bfsChilds(arr, rootNode, imageData.width, imageData.height);
+
+                printNode(rootNode);
+                const ast = colorToSyntax(rootNode);
+                console.log(ast);
+
+                const colorList = document.getElementById('colorList').value;
+                const parsed = parseColorList(colorList);
+                let predefined = new Map();
+                for(const [c, v] of parsed) {
+                    predefined.set(c, {
+                        type: 'VAL',
+                        value: v
+                    });
+                }
+                const value = computeAST(ast, predefined);
+                console.log(value);
+
+                document.getElementById('result-text').textContent = value.toString();
+            }
+
+            function parseColorList(colorList) {
+                const pairs = colorList.split(/\r?\n|\r|\n/g);
+                return pairs.map(p => {
+                    const splitted = p.split(':').map(s => s.trim());
+                    if(splitted.length !== 2) return [];
+                    else return [splitted[0], parseInt(splitted[1])]
+                });
+            }
+
+            function imgDataTo2DArr(imageData) {
+                const data = imageData.data;
+                const width = imageData.width;
+                const height = imageData.height;
+                
+                let byHeight = [];
+                for(let i = 0; i < data.length; i += width * 4) {
+                    byHeight.push(data.slice(i, i + width * 4));
+                }
+
+                let arr = [];
+                for(let i = 0; i < height; i++) {
+                    let temp = [];
+                    for(let j = 0; j < width * 4; j += 4) {
+                        const chunk = byHeight[i].slice(j, j + 4);
+                        temp.push(rgbToHex(chunk[0], chunk[1], chunk[2]));
+                    }
+                    arr.push(temp);
+                }
+
+                return arr;
+            }
+
+            function rgbToHex(r, g, b) {
+                const toHex = (c) => c.toString(16).padStart(2, '0');
+                return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+            }
+
+            let visited = [];
+            const dr = [0, 1, 0, -1];
+            const dc = [-1, 0, 1, 0];
+            function initVisited(width, height) {
+                visited = [];
+                for(let i = 0; i < height; i++) {
+                    let temp = [];
+                    for(let j = 0; j < width; j++) {
+                        temp.push(false);
+                    }
+                    visited.push(temp);
+                }
+            }
+
+            function bfs(arr, startR, startC, width, height) {
+                if(visited[startR][startC]) {
+                    return null;
+                }
+                visited[startR][startC] = true;
+
+                let next = new Set();
+                let queue = [];
+                const color = arr[startR][startC];
+                queue.push([startR, startC]);
+                while(queue.length > 0) {
+                    const [qr, qc] = queue.pop();
+                    visited[qr][qc] = true;
+                    //console.log(qr, qc);
+                    for(let i = 0; i < 4; i++) {
+                        const r = qr + dr[i];
+                        const c = qc + dc[i];
+                        if(r >= 0 && r < height && c >= 0 && c < width) {
+                            if(!visited[r][c]) {
+                                if(arr[r][c] === color) {
+                                    queue.push([r, c]);
+                                }
+                                else {
+                                    next.add([r, c]);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                return {
+                    r: startR,
+                    c: startC,
+                    color: color,
+                    next: next,
+                    childs: [],
+                    isif: false
+                }
+            }
+
+            function bfsChilds(arr, node, width, height) {
+                const nextNonWhites = Array.from(node.next).filter(([r, c]) => arr[r][c] !== WHITE_COLOR);
+                const nextNonGrayscales = Array.from(node.next).filter(([r, c]) => isGrayscale(arr[r][c]));
+                if(node.isif 
+                || node.next.size === nextNonWhites.length 
+                || nextNonWhites.length === 0 
+                || node.next.size === nextNonGrayscales.length
+                || nextNonGrayscales.length === 0) { 
+                    for(const [nextR, nextC] of node.next) {
+                        if(!visited[nextR][nextC]) {
+                            const nextNode = bfs(arr, nextR, nextC, width, height);
+                            node.childs.push(nextNode);
+                        }
+                    }
+                }
+                else { //if statement
+                    for(const [nextR, nextC] of nextNonWhites) {
+                        if(!visited[nextR][nextC]) {
+                            let nextNode = bfs(arr, nextR, nextC, width, height);
+                            if(!isGrayscale(nextNode.color)) nextNode.isif = true;
+                            node.childs.push(nextNode);
+                        }
+                    }
+                }
+
+                for(const childNode of node.childs) {
+                    bfsChilds(arr, childNode, width, height);
+                }
+            }
+
+            function printNode(node, depth = 0) {
+                let branch = '';
+                for(let i = 0; i < depth; i++) {
+                    branch += '-';
+                }
+                console.log(branch + node.color + ' ' + node.isif.toString());
+                for(const childNode of node.childs) {
+                    printNode(childNode, depth + 1);
+                }
+            }
+
+            function isGrayscale(colorStr) {
+                const [r, g, b] = colorStrToRGB(colorStr);
+                if(r === g && g === b && b === r) return true;
+                else return false;
+            }
+
+            function colorToSyntax(node) {
+                //const [r, g, b] = colorStrToRGB(node.color);
+
+                if(node.isif) {
+                    const whiteNode = node.childs.find(n => n.color === WHITE_COLOR);
+                    const nonWhiteNodes = node.childs.filter(n => n.color !== WHITE_COLOR);
+                    return {
+                        type: 'IF',
+                        condition: {
+                            type: 'CALL',
+                            color: node.color,
+                            params: nonWhiteNodes.map(n => colorToSyntax(n))
+                        },
+                        then: colorToSyntax(whiteNode)
+                    }
+                }
+                else {
+                    if(isGrayscale(node.color)) { 
+                        if(node.color === WHITE_COLOR) { 
+                            return {
+                                type: 'WHITE',
+                                childs: node.childs.map(n => colorToSyntax(n))
+                            }
+                        }
+                        else {
+                            if(node.childs.length === 0) {
+                                return {
+                                    type: 'PARAM',
+                                    color: node.color
+                                }
+                            }
+                            else if(node.childs.length === 1) {
+                                return {
+                                    type: 'PARAM',
+                                    color: node.color,
+                                    value: colorToSyntax(node.childs[0])
+                                }
+                            }
+                            else {
+                                // >>???
+                            }
+                        }
+                    }
+                    else {
+                        if(node.childs.some(n => n.color === WHITE_COLOR)) { //decl
+                            const whiteNode = node.childs.find(n => n.color === WHITE_COLOR);
+                            const nonWhiteNodes = node.childs.filter(n => n.color !== WHITE_COLOR);
+                            return {
+                                type: 'DECL',
+                                color: node.color,
+                                params: nonWhiteNodes.map(n => colorToSyntax(n)),
+                                body: colorToSyntax(whiteNode)
+                            }
+                        }
+                        else if(node.childs.some(n => n.isif)) { //decl with if
+                            const ifNodes = node.childs.filter(n => n.isif);
+                            const nonIfNodes = node.childs.filter(n => !n.isif);
+                            return {
+                                type: 'DECL',
+                                color: node.color,
+                                params: nonIfNodes.map(n => colorToSyntax(n)),
+                                body: {
+                                    type: 'WHITE',
+                                    childs: ifNodes.map(n => colorToSyntax(n))
+                                }
+                            }
+                        }
+                        else { 
+                            return {
+                                type: 'CALL',
+                                color: node.color,
+                                params: node.childs.map(n => colorToSyntax(n))
+                            }
+                        }
+                    }
+                }
+            }
+
+            function computeAST(node, _env = new Map()) {
+                const env = new Map(_env);
+                if(node.type === 'WHITE') {
+                    const declNodes = node.childs.filter(n => n.type === 'DECL');
+                    for(const declNode of declNodes) {
+                        env.set(declNode.color, {
+                            type: 'FUNC',
+                            params: declNode.params,
+                            body: declNode.body,
+                            env: env
+                        })
+                    }
+
+                    const ifNodes = node.childs.filter(n => n.type === 'IF');
+                    for(const ifNode of ifNodes) {
+                        const then = computeAST(ifNode, env);
+                        if(then !== null) return then;
+                    }
+
+                    const callNode = node.childs.find(n => n.type === 'CALL' || n.type === 'PARAM');
+                    if(callNode) {
+                        return computeAST(callNode, env);
+                    }
+                    return {
+                        type: 'UNIT'
+                    }
+                }
+                else if(node.type === 'CALL') {
+                    const param1 = rgbToHex(100, 100, 100);
+                    const param2 = rgbToHex(200, 200, 200);
+                    const fixedEnv = new Map(env);
+                    for(const param of node.params) {
+                        if(param.hasOwnProperty('value')) {
+                            const paramVal = computeAST(param.value, fixedEnv);
+                            env.set(param.color, paramVal);
+                        }
+                        else {
+                            if(!env.has(param.color)) {
+                                console.error('you cant')
+                            }
+                        }
+                    }
+                    switch(node.color) {
+                        case colorOne:
+                            return 1;
+                        case colorAdd:
+                            return env.get(param1) + env.get(param2);
+                        case colorSub:
+                            return env.get(param1) - env.get(param2);
+                        case colorMul:
+                            return env.get(param1) * env.get(param2);
+                        case colorDiv:
+                            return Math.trunc(env.get(param1) / env.get(param2));
+                        case colorEqual:
+                            return env.get(param1) === env.get(param2);
+                        case colorLt:
+                            return env.get(param1) < env.get(param2);
+                        case colorAnd:
+                            return env.get(param1) && env.get(param2);
+                        case colorOr:
+                            return env.get(param1) || env.get(param2);
+                        case colorNot:
+                            return !env.get(param1)
+                        default:
+                            const val = env.get(node.color);
+                            //if(!val) return;
+                            if(val.type === 'FUNC') {
+                                return computeAST(val.body, env);
+                            }
+                            else if(val.type === 'VAL') {
+                                return val.value;
+                            }
+                    }
+                }
+                else if(node.type === 'IF') {
+                    const conditionVal = computeAST(node.condition, env);
+                    console.log(conditionVal);
+                    if(conditionVal) {
+                        return computeAST(node.then, env);
+                    }
+                    else {
+                        return null;
+                    }
+                }
+                else if(node.type === 'PARAM') {
+                    if(node.hasOwnProperty('value')) {
+                        return computeAST(node.value, env);
+                    }
+                    else {
+                        return env.get(node.color);
+                    }
+                }
+            }
+
+            function printLocalStorageSize() {
+                var _lsTotal = 0,
+                    _xLen, _x;
+                for (_x in localStorage) {
+                    if (!localStorage.hasOwnProperty(_x)) {
+                        continue;
+                    }
+                    _xLen = ((localStorage[_x].length + _x.length) * 2);
+                    _lsTotal += _xLen;
+                    console.log(_x.substr(0, 50) + " = " + (_xLen / 1024).toFixed(2) + " KB")
+                };
+                console.log("Total = " + (_lsTotal / 1024).toFixed(2) + " KB");
+            }
+        </script>
+    </body>
+</html>
